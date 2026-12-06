@@ -1,1 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Builder — Hendrick CV Builder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231a2b4a'/><text x='16' y='22' font-family='Georgia' font-size='18' fill='%23faf9f6' text-anchor='middle'>H</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/builder.css">
+  <link rel="stylesheet" href="css/cv-templates.css">
+  <link rel="stylesheet" href="css/print.css" media="print">
+</head>
+<body class="builder-body">
+  <header class="builder-header">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">H</span>
+      <span class="brand-name">Hendrick</span>
+    </a>
 
+    <label class="builder-template-picker">
+      <span class="builder-template-picker__label">Template</span>
+      <select id="template-select" class="builder-template-picker__select">
+        <option value="classic">Classic</option>
+        <option value="modern">Modern</option>
+        <option value="corporate">Corporate</option>
+        <option value="minimalist">Minimalist</option>
+        <option value="graduate">Graduate</option>
+      </select>
+    </label>
+
+    <div class="builder-header__actions">
+      <span class="save-status" id="save-status">Not saved yet</span>
+      <a href="dashboard.html" class="btn btn-ghost btn-sm">My CVs</a>
+      <a href="templates.html" class="btn btn-ghost btn-sm">Templates</a>
+      <button class="btn btn-primary btn-sm" id="btn-download" disabled title="Add your full name first">Download PDF</button>
+    </div>
+  </header>
+
+  <main class="builder-main">
+    <section class="builder-editor" id="editor" aria-label="CV editor"></section>
+    <section class="builder-preview" aria-label="Live preview">
+      <div class="preview-page" id="preview-page"></div>
+    </section>
+  </main>
+
+  <script src="js/schema.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="templates/classic.js"></script>
+  <script src="templates/modern.js"></script>
+  <script src="templates/corporate.js"></script>
+  <script src="templates/minimalist.js"></script>
+  <script src="templates/graduate.js"></script>
+  <script src="js/editor.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const requestedCV = params.get('cv');
+      const requestedTemplate = params.get('template');
+
+      const Storage = window.HendrickStorage;
+      const Schema = window.HendrickSchema;
+      const Templates = window.HendrickTemplates;
+
+      let cv = null;
+
+      if (requestedCV) {
+        cv = Storage.loadCV(requestedCV);
+      }
+
+      if (!cv && requestedTemplate) {
+        cv = Schema.createEmptyCV();
+        if (Templates.get(requestedTemplate)) {
+          cv.templateId = requestedTemplate;
+        }
+        cv.name = 'My CV — ' + ((Templates.get(cv.templateId) || {}).name || 'Untitled');
+        Storage.saveCV(cv);
+      }
+
+      if (!cv) {
+        const activeId = Storage.getActiveCVId();
+        if (activeId) cv = Storage.loadCV(activeId);
+      }
+
+      if (!cv) {
+        cv = Schema.createEmptyCV();
+        cv.name = 'My CV — ' + ((Templates.get(cv.templateId) || {}).name || 'Untitled');
+        Storage.saveCV(cv);
+      }
+
+      Storage.setActiveCVId(cv.id);
+
+      const editor = new window.HendrickEditor({
+        editorEl: document.getElementById('editor'),
+        previewPageEl: document.getElementById('preview-page'),
+        statusEl: document.getElementById('save-status'),
+        cv: cv,
+      });
+
+      const select = document.getElementById('template-select');
+      select.value = cv.templateId;
+      select.addEventListener('change', () => {
+        cv.templateId = select.value;
+        editor.renderPreview();
+        editor.scheduleSave();
+      });
+
+      document.getElementById('btn-download').addEventListener('click', () => {
+        if (!window.HendrickValidation.canDownload(cv)) {
+          window.HendrickApp.toast('Please add your full name before downloading.', 'error');
+          return;
+        }
+        window.HendrickApp.toast(
+          'Choose "Save as PDF" in the print dialog for a text-based, ATS-friendly PDF.',
+          'info',
+          5000
+        );
+        window.HendrickPDF.download();
+      });
+
+      editor.validateAndMark();
+    });
+  </script>
+</body>
+</html>
