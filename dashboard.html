@@ -1,1 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My CVs — Hendrick CV Builder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231a2b4a'/><text x='16' y='22' font-family='Georgia' font-size='18' fill='%23faf9f6' text-anchor='middle'>H</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    .cv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--s-4)}
+    .cv-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-3)}
+    .cv-item h3{font-family:var(--font-body);font-size:1.05rem;margin:0}
+    .cv-item__meta{font-size:.82rem;color:var(--ink-muted)}
+    .cv-item__actions{display:flex;gap:var(--s-2);margin-top:auto;flex-wrap:wrap}
+    .empty-state{text-align:center;padding:var(--s-8) var(--s-5);background:var(--surface);border:1px dashed var(--line-strong);border-radius:var(--r-lg)}
+    .toolbar{display:flex;gap:var(--s-3);flex-wrap:wrap;align-items:center;margin-bottom:var(--s-5)}
+    .storage-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:var(--s-2);max-width:260px}
+    .storage-bar > span{display:block;height:100%;background:var(--primary)}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Primary">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">H</span>
+        <span class="brand-name">Hendrick</span>
+      </a>
+      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links">
+        <li><a href="templates.html">Templates</a></li>
+        <li><a href="builder.html">Builder</a></li>
+        <li><a href="dashboard.html">My CVs</a></li>
+      </ul>
+      <a href="templates.html" class="btn btn-primary btn-sm nav-cta">New CV</a>
+    </nav>
+  </header>
 
+  <main class="section">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:var(--s-4);margin-bottom:var(--s-5);">
+        <div>
+          <span class="eyebrow">My CVs</span>
+          <h1 style="font-size:2rem;margin:0;">Your saved CVs.</h1>
+        </div>
+        <a href="templates.html" class="btn btn-primary">+ New CV</a>
+      </div>
+
+      <div class="toolbar">
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+          Import JSON
+          <input type="file" id="import-input" accept=".json,.hendrick.json" style="display:none;">
+        </label>
+        <button class="btn btn-ghost btn-sm" id="btn-export-all" disabled>Export all</button>
+        <button class="btn btn-ghost btn-sm" id="btn-clear-all">Clear all data</button>
+        <div style="margin-left:auto;font-size:.82rem;color:var(--ink-muted);">
+          Storage used: <span id="storage-size">0 KB</span>
+          <div class="storage-bar"><span id="storage-fill" style="width:0%;"></span></div>
+        </div>
+      </div>
+
+      <div id="cv-list" class="cv-list"></div>
+    </div>
+  </main>
+
+  <script src="js/schema.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    const S = window.HendrickStorage;
+    const T = window.HendrickTemplates;
+
+    function render() {
+      const list = S.listCVs();
+      const host = document.getElementById('cv-list');
+      const exportAll = document.getElementById('btn-export-all');
+      exportAll.disabled = list.length === 0;
+
+      if (!list.length) {
+        host.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <h2 style="font-size:1.4rem;">No CVs yet.</h2>
+            <p>Create your first CV in the builder — it will appear here.</p>
+            <a href="templates.html" class="btn btn-primary">Choose a template</a>
+          </div>`;
+      } else {
+        host.innerHTML = list.map((cv) => {
+          const t = T.get(cv.templateId) || T.default();
+          return `
+            <article class="cv-item">
+              <h3>${window.HendrickApp.escapeHtml(cv.name || 'Untitled CV')}</h3>
+              <div class="cv-item__meta">
+                ${window.HendrickApp.escapeHtml(t.name)} ·
+                Updated ${new Date(cv.updatedAt).toLocaleString()}
+              </div>
+              <div class="cv-item__actions">
+                <a href="builder.html?cv=${encodeURIComponent(cv.id)}" class="btn btn-primary btn-sm">Open</a>
+                <button class="btn btn-ghost btn-sm" data-export="${cv.id}">Export</button>
+                <button class="btn btn-ghost btn-sm" data-delete="${cv.id}">Delete</button>
+              </div>
+            </article>`;
+        }).join('');
+      }
+
+      const used = S.getStorageSize();
+      const pct = Math.min(100, (used / S.SOFT_LIMIT_BYTES) * 100);
+      document.getElementById('storage-size').textContent =
+        used > 1024 * 1024
+          ? (used / 1024 / 1024).toFixed(2) + ' MB'
+          : Math.max(1, Math.round(used / 1024)) + ' KB';
+      document.getElementById('storage-fill').style.width = pct + '%';
+
+      host.querySelectorAll('[data-export]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cv = S.loadCV(btn.dataset.export);
+          if (cv) S.exportCV(cv);
+        });
+      });
+      host.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!confirm('Delete this CV? This cannot be undone.')) return;
+          S.deleteCV(btn.dataset.delete);
+          window.HendrickApp.toast('CV deleted', 'success');
+          render();
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      render();
+
+      document.getElementById('import-input').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          await S.importCVFromFile(file);
+          window.HendrickApp.toast('CV imported', 'success');
+          render();
+        } catch (err) {
+          window.HendrickApp.toast('Import failed: invalid file', 'error');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-export-all').addEventListener('click', () => {
+        const all = S.listCVs().map((item) => S.loadCV(item.id)).filter(Boolean);
+        const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'hendrick-all-cvs.hendrick.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        if (!confirm('Delete ALL saved CVs from this browser? This cannot be undone.')) return;
+        S.clearAll();
+        window.HendrickApp.toast('All data cleared', 'success');
+        render();
+      });
+    });
+  </script>
+</body>
+</html>
